@@ -59,3 +59,9 @@ node_modules
 .next
 .dist
 coverage
+.env
+.env.local
+node_modules
+.next
+.dist
+coverage
