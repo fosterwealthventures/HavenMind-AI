@@ -1,10 +1,164 @@
-generator client { provider = "prisma-client-js" }
-datasource db { provider = "postgresql"; url = env("DATABASE_URL") }
-model Borrower { id String @id @default(cuid()) userId String? firstName String lastName String email String @unique phone String? createdAt DateTime @default(now()) applications LoanApplication[] consents Consent[] activities Activity[] }
-model LoanApplication { id String @id @default(cuid()) borrowerId String loanPurpose String propertyType String occupancy String purchasePrice Decimal? @db.Decimal(12,2) loanAmount Decimal? @db.Decimal(12,2) downPayment Decimal? @db.Decimal(12,2) incomeAnnual Decimal? @db.Decimal(12,2) assetsLiquid Decimal? @db.Decimal(12,2) creditBand String? status String @default("prequal") milestone String @default("Started") createdAt DateTime @default(now()) updatedAt DateTime @updatedAt borrower Borrower @relation(fields: [borrowerId], references: [id]) documents Document[] conditions Condition[] scenarios PricingScenario[] activities Activity[] }
-model Document { id String @id @default(cuid()) applicationId String kind String status String @default("pending") path String? notes String? createdAt DateTime @default(now()) application LoanApplication @relation(fields:[applicationId], references:[id]) }
-model Condition { id String @id @default(cuid()) applicationId String title String detail String? status String @default("open") requestedBy String createdAt DateTime @default(now()) updatedAt DateTime @updatedAt application LoanApplication @relation(fields:[applicationId], references:[id]) }
-model PricingScenario { id String @id @default(cuid()) applicationId String ltv Float? dti Float? fico Int? rate Float? points Float? termMonths Int? miType String? totalPayment Decimal? @db.Decimal(12,2) lockDays Int? provider String? payload Json? createdAt DateTime @default(now()) application LoanApplication @relation(fields:[applicationId], references:[id]) }
-model Consent { id String @id @default(cuid()) borrowerId String type String acceptedAt DateTime ipAddress String? borrower Borrower @relation(fields:[borrowerId], references:[id]) }
-model WebhookEvent { id String @id @default(cuid()) source String receivedAt DateTime @default(now()) payload Json }
-model Activity { id String @id @default(cuid()) type String borrowerId String? applicationId String? note String? createdAt DateTime @default(now()) borrower Borrower? @relation(fields: [borrowerId], references: [id]) application LoanApplication? @relation(fields: [applicationId], references: [id]) }
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Account {
+  id                 String  @id @default(cuid())
+  userId             String
+  type               String
+  provider           String
+  providerAccountId  String
+  refresh_token      String?  @db.Text
+  access_token       String?  @db.Text
+  expires_at         Int?
+  token_type         String?
+  scope              String?
+  id_token           String?  @db.Text
+  session_state      String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+model User {
+  id            String          @id @default(cuid())
+  name          String?
+  email         String?         @unique
+  emailVerified DateTime?
+  image         String?
+  accounts      Account[]
+  sessions      Session[]
+  firstName     String?
+  lastName      String?
+  role          String          @default("user")
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+  borrowers     Borrower[]
+}
+
+model Borrower {
+  id            String            @id @default(cuid())
+  userId        String?
+  firstName     String
+  lastName      String
+  email         String            @unique
+  phone         String?
+  createdAt     DateTime          @default(now())
+  applications  LoanApplication[]
+  consents      Consent[]
+  activities    Activity[]
+  user          User?             @relation(fields: [userId], references: [id])
+}
+
+model LoanApplication {
+  id              String            @id @default(cuid())
+  borrowerId      String
+  loanPurpose     String
+  propertyType    String
+  occupancy       String
+  purchasePrice   Decimal?          @db.Decimal(12,2)
+  loanAmount      Decimal?          @db.Decimal(12,2)
+  downPayment     Decimal?          @db.Decimal(12,2)
+  incomeAnnual    Decimal?          @db.Decimal(12,2)
+  assetsLiquid    Decimal?          @db.Decimal(12,2)
+  creditBand      String?
+  status          String            @default("prequal")
+  milestone       String            @default("Started")
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+  borrower        Borrower          @relation(fields: [borrowerId], references: [id])
+  documents       Document[]
+  conditions      Condition[]
+  scenarios       PricingScenario[]
+  activities      Activity[]
+}
+
+model Document {
+  id              String          @id @default(cuid())
+  applicationId   String
+  kind            String
+  status          String          @default("pending")
+  path            String?
+  notes           String?
+  createdAt       DateTime        @default(now())
+  application     LoanApplication @relation(fields:[applicationId], references:[id])
+}
+
+model Condition {
+  id              String          @id @default(cuid())
+  applicationId   String
+  title           String
+  detail          String?
+  status          String          @default("open")
+  requestedBy     String
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+  application     LoanApplication @relation(fields:[applicationId], references:[id])
+}
+
+model PricingScenario {
+  id              String          @id @default(cuid())
+  applicationId   String
+  ltv             Float?
+  dti             Float?
+  fico            Int?
+  rate            Float?
+  points          Float?
+  termMonths      Int?
+  miType          String?
+  totalPayment    Decimal?        @db.Decimal(12,2)
+  lockDays        Int?
+  provider        String?
+  payload         Json?
+  createdAt       DateTime        @default(now())
+  application     LoanApplication @relation(fields:[applicationId], references:[id])
+}
+
+model Consent {
+  id           String   @id @default(cuid())
+  borrowerId   String
+  type         String
+  acceptedAt   DateTime
+  ipAddress    String?
+  borrower     Borrower @relation(fields:[borrowerId], references:[id])
+}
+
+model WebhookEvent {
+  id          String   @id @default(cuid())
+  source      String
+  receivedAt  DateTime @default(now())
+  payload     Json
+}
+
+model Activity {
+  id              String            @id @default(cuid())
+  type            String
+  borrowerId      String?
+  applicationId   String?
+  note            String?
+  createdAt       DateTime          @default(now())
+  borrower        Borrower?         @relation(fields: [borrowerId], references: [id])
+  application     LoanApplication?  @relation(fields: [applicationId], references: [id])
+}
